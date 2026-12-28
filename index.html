@@ -1,0 +1,264 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Smart Solar Control</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { --primary: #00d2ff; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --accent: #10b981; --danger: #ef4444; --warning: #f59e0b; --m-color: #fbbf24; }
+    body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+    .container { width: 95vw; max-width: 420px; }
+    .header { background: linear-gradient(135deg, var(--primary), #3a7bd5); padding: 20px; border-radius: 20px; margin-bottom: 20px; text-align: center; color: #000; width: 100%; box-sizing: border-box; }
+    .header h2 { margin: 0; font-size: 1.3rem; font-weight: 900; }
+    .clock { font-size: 1.1rem; font-weight: 800; margin-top: 5px; }
+    .card { background: var(--card); padding: 20px; border-radius: 25px; margin-bottom: 20px; text-align: center; border: 1px solid rgba(255,255,255,0.05); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+    .temp-circle { width: 280px; height: 280px; border: 12px solid #fbbf24; border-radius: 50%; display: flex; flex-direction: row; align-items: center; justify-content: center; margin: 20px auto; background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 80px rgba(251, 191, 36, 0.5), 0 0 50px rgba(251, 191, 36, 0.3); transition: all 0.5s ease-in-out; }
+    #temp { font-size: 6rem; font-weight: 900; color: var(--warning); line-height: 1; margin: 0; }
+    .unit-deg { font-size: 5rem; font-weight: 900; color: var(--warning); position: relative; top: -25px; left: 5px; }
+    .status-line { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 15px 0; height: 110px; }
+    .motor-unit { display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); flex: 1; height: 110px; }
+    .m-big { font-size: 2.5rem; font-weight: bold; line-height: 1; min-height: 45px; color: var(--danger); }
+    .m-timer { font-size: 0.9rem; color: #fff; margin-top: 4px; font-weight: 800; }
+    .mode-indicator { font-size: 1rem; font-weight: 900; padding: 10px; border-radius: 15px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); flex: 1.2; height: 110px; display: flex; align-items: center; justify-content: center; text-align:center; }
+    .error-msg { background: linear-gradient(135deg, #ef4444, #991b1b); color: white; padding: 18px; border-radius: 20px; display: none; font-weight: 900; margin-bottom: 20px; text-align: center; cursor: pointer; }
+    .spin { animation: rot 2s infinite linear; color: var(--primary); display: inline-block; }
+    @keyframes rot { from { transform: rotate(0deg); } to { transform: rotate(359deg); } }
+    .toggle-group { display: flex; background: #0f172a; padding: 5px; border-radius: 18px; margin-top: 12px; gap: 5px; border: 1px solid #334155; }
+    .toggle-group input { display: none; }
+    .toggle-group label { flex: 1; padding: 12px 5px; cursor: pointer; border-radius: 12px; font-size: 1.2rem; font-weight: bold; transition: 0.3s; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+    .toggle-group label span { font-size: 0.55rem; font-weight: 800; text-transform: uppercase; margin-top: 3px; opacity: 0.8; }
+    label.up { background: rgba(16, 185, 129, 0.1); color: rgba(16, 185, 129, 0.4); }
+    label.stop { background: rgba(239, 68, 68, 0.1); color: rgba(239, 68, 68, 0.4); }
+    label.dn { background: rgba(59, 130, 246, 0.1); color: rgba(59, 130, 246, 0.4); }
+    input:checked + label.up { background: var(--accent); color: #000; box-shadow: 0 0 15px var(--accent); }
+    input:checked + label.stop { background: var(--danger); color: #fff; box-shadow: 0 0 15px var(--danger); }
+    input:checked + label.dn { background: #3b82f6; color: #fff; box-shadow: 0 0 15px #3b82f6; }
+    .btn-p { border: 2.5px solid #64748b; background: rgba(239, 68, 68, 0.1); color: var(--danger); padding: 10px 5px; border-radius: 15px; font-weight: 800; cursor: pointer; flex: 1; margin-top: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .btn-p span { font-size: 0.6rem; text-transform: uppercase; margin-top: 2px; }
+    .btn-active { border: 3px solid var(--warning); color: #000 !important; background: var(--accent); }
+    .blink { animation: blk 0.8s infinite; }
+    @keyframes blk { 50% { opacity: 0.1; } }
+    .badge-cloud { font-size: 0.75rem; background: rgba(16, 185, 129, 0.2); color: #10b981; padding: 4px 10px; border-radius: 10px; display: inline-block; margin-top: 5px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2><b><i>SOLAR SMART CONTROL CLOUD</i></b></h2>
+      <div id="clock" class="clock">--:--:--</div>
+      <div id="cloud_stat" class="badge-cloud">🔒 Conexiune Securizată HTTPS</div>
+    </div>
+
+    <div id="alarm" class="error-msg" onclick="cmd('m1','stop');cmd('m2','stop');">
+      ⚠️ ALERTĂ: TIMP MAXIM CURSĂ, DEPĂȘIT <br>
+      <span style="font-size:0.6rem; font-weight:400; opacity:0.8;">[ ATINGE PENTRU RESETARE ]</span>
+    </div>
+
+    <div class="card">
+      <div id="locatie_txt" style="font-size: 1rem; color: #a3e635; font-weight: 800; margin-bottom: 5px;">📍 Se încarcă...</div>
+      <span style="font-size: 40px;">🌡️</span>
+      <span style="color:var(--warning); font-weight:900; font-size:1.3rem;"><b><i>TEMPERATURĂ ÎN SOLAR</i></b></span>
+      <div class="temp-circle" id="circle">
+        <span id="temp">--.-</span><span class="unit-deg">°</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="text-align: center; margin-bottom:15px;">
+        <span id="elice" style="display:inline-block; font-size:1.6rem; margin-right:8px; color:var(--primary);">🌀</span>
+        <span style="font-weight:900; color:var(--primary); font-size:0.85rem; letter-spacing:2px;"><b><i>AERISIRE SOLAR</i></b></span>
+      </div>
+      <div class="status-line">
+        <div class="motor-unit"><div id="m1_s" class="m-big">■</div><div id="m1_t" class="m-timer">0s</div><div style="font-size:0.6rem; font-weight:900; color:var(--warning)">STÂNGA</div></div>
+        <div id="mode_text" class="mode-indicator">--</div>
+        <div class="motor-unit"><div id="m2_s" class="m-big">■</div><div id="m2_t" class="m-timer">0s</div><div style="font-size:0.6rem; font-weight:900; color:var(--warning)">DREAPTA</div></div>
+      </div>
+      <div id="manual_m" style="display:none; margin-top:15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top:15px;">
+        <div class="toggle-group">
+          <input type="radio" name="m1" id="m1_up" onchange="cmd('m1','up')"><label for="m1_up" class="up">▲<span>SUS STG</span></label>
+          <input type="radio" name="m1" id="m1_stop" onchange="cmd('m1','stop')" checked><label for="m1_stop" class="stop">■<span>STOP STG</span></label>
+          <input type="radio" name="m1" id="m1_dn" onchange="cmd('m1','dn')"><label for="m1_dn" class="dn">▼<span>JOS STG</span></label>
+        </div>
+        <div class="toggle-group" style="margin-top:10px;">
+          <input type="radio" name="m2" id="m2_up" onchange="cmd('m2','up')"><label for="m2_up" class="up">▲<span>SUS DR</span></label>
+          <input type="radio" name="m2" id="m2_stop" onchange="cmd('m2','stop')" checked><label for="m2_stop" class="stop">■<span>STOP DR</span></label>
+          <input type="radio" name="m2" id="m2_dn" onchange="cmd('m2','dn')"><label for="m2_dn" class="dn">▼<span>JOS DR</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="vnt_card">
+      <div style="text-align: center; margin-bottom:15px;">
+        <span style="display:inline-block; font-size:1.6rem; margin-right:8px; color:var(--primary);">🌬️</span>
+        <span style="font-weight:900; color:var(--primary); font-size:0.85rem; letter-spacing:2px;"><b><i>MONITORIZARE VÂNT</i></b></span>
+      </div>
+      <div style="font-size: 2.5em; font-weight: 900; color: var(--warning);">
+        <span id="vnt_val">--.-</span> <small style="font-size:0.5em; color: #32CD32;">km/h</small>
+      </div>
+      <div style="color: #FF0000; font-size: 0.85em; font-weight: bold; margin-top: 5px;">
+        LIMITĂ PRAG VÂNT: <span id="vnt_limit">--.-</span> km/h
+      </div>
+      <div id="vnt_status" style="margin-top: 12px; padding: 6px; border-radius: 10px; font-size: 0.75em; font-weight: bold; background: #10b981; color: white; text-transform: uppercase;">
+        SE VERIFICĂ...
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="text-align: center; margin-bottom:15px;">
+        <span style="font-size: 1.6rem; margin-right: 8px;">💦</span>
+        <span style="font-weight:900; color:var(--primary); font-size:0.85rem; letter-spacing:2px;"><b><i>IRIGARE SOLAR</i></b></span>
+      </div>
+      <div class="status-line">
+        <div class="motor-unit"><div id="p1_i" style="font-size:2rem;">💧</div><div id="p1_t" class="m-timer">0s</div><div style="font-size:0.6rem; font-weight:900; color:var(--warning)">APĂ (Ppa1)</div></div>
+        <div id="p_mode_text" class="mode-indicator">--</div>
+        <div class="motor-unit"><div id="p2_i" style="font-size:2rem;">🌿</div><div id="p2_t" class="m-timer">0s</div><div style="font-size:0.6rem; font-weight:900; color:var(--warning)">FERTIL (Ppa2)</div></div>
+      </div>
+      <div id="manual_p" style="display:none; margin-top:15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top:15px;">
+        <div style="display:flex; gap:10px;">
+          <button id="btn_p1" type="button" onclick="pCmd(1)" class="btn-p"><b>OFF</b><span>POMPĂ APĂ</span></button>
+          <button id="btn_p2" type="button" onclick="pCmd(2)" class="btn-p"><b>OFF</b><span>POMPĂ FERTIL</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // === INLOCUIESTE CU LINK-UL TAU DIN FIREBASE (FARA SLASH LA FINAL) ===
+  const FIREBASE_URL = "https://PROIECTUL-TAU-default-rtdb.europe-west1.firebasedatabase.app";
+
+  let timers = { m1: 0, m2: 0 };
+  let lastCmdTime = { m1: 0, m2: 0 };
+
+  const formatMS = (s) => {
+    let sec = parseInt(s);
+    if (isNaN(sec) || sec <= 0) return "0s";
+    if (sec < 60) return sec + "s";
+    let m = Math.floor(sec / 60), r = sec % 60;
+    return m + ":" + (r < 10 ? "0" : "") + r;
+  };
+
+  // Trimite comanda catre Firebase pentru a fi citita de ESP32
+  function sendCloudCmd(payload) {
+    const pass = prompt("Introdu parola de control (ex: 12345):");
+    if (!pass) return;
+    payload.auth = pass;
+    payload.ts = Date.now();
+    fetch(FIREBASE_URL + "/comenzi.json", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(() => console.log("Comanda trimisa in cloud!"));
+  }
+
+  function cmd(m, a) {
+    lastCmdTime[m] = Date.now();
+    sendCloudCmd({ tip: "motor", m: m, a: a });
+  }
+
+  function pCmd(p) {
+    sendCloudCmd({ tip: "pompa", p: p });
+  }
+
+  setInterval(() => {
+    fetch(FIREBASE_URL + "/stare.json").then(r => r.json()).then(d => {
+      if (!d) return;
+      document.getElementById("locatie_txt").innerText = "📍 " + (d.loc || "Solar");
+
+      if (d.temp !== undefined) {
+        let tVal = parseFloat(d.temp);
+        document.getElementById("temp").innerText = tVal.toFixed(1);
+        let cT = "#a3e635";
+        if (tVal >= 35) cT = "#FC031D";
+        else if (tVal < 0) cT = "#ffffff";
+        else if (tVal < 5) cT = "#0F03FC";
+        else if (tVal < 10) cT = "#3b82f6";
+        else if (tVal < 15) cT = "#03C6FC";
+        else if (tVal < 20) cT = "#13D154";
+        else if (tVal < 25) cT = "#a3e635";
+        else if (tVal < 30) cT = "#D1E635";
+        else if (tVal < 35) cT = "#E68235";
+        let tC = document.getElementById("circle");
+        tC.style.borderColor = cT;
+        tC.style.boxShadow = "0 0 65px " + cT + "66, inset 0 0 85px " + cT + "4d";
+      }
+
+      if (d.vnt !== undefined) {
+        let vVal = parseFloat(d.vnt), vPrag = parseFloat(d.vnt_p);
+        document.getElementById("vnt_val").innerText = vVal.toFixed(1);
+        document.getElementById("vnt_limit").innerText = vPrag.toFixed(1);
+        let vStatus = document.getElementById("vnt_status"), vCard = document.getElementById("vnt_card");
+        if (vVal >= vPrag) {
+          vStatus.innerText = "⚠️ ALERTĂ: VÂNT PREA PUTERNIC";
+          vStatus.style.background = "var(--danger)";
+          vCard.style.borderColor = "var(--danger)";
+        } else {
+          vStatus.innerText = "✅ VÂNT ÎN LIMITE SIGURE";
+          vStatus.style.background = "var(--accent)";
+          vCard.style.borderColor = "rgba(255,255,255,0.1)";
+        }
+      }
+
+      if (d.ora !== undefined) document.getElementById("clock").innerText = d.ora;
+      document.getElementById("alarm").style.display = d.err ? "block" : "none";
+
+      let isManAer = (d.modeAer == 1), isManPpa = (d.modePompe == 1);
+      document.getElementById("mode_text").innerText = isManAer ? "MANUAL" : "AUTO";
+      document.getElementById("mode_text").style.color = isManAer ? "var(--warning)" : "var(--accent)";
+      document.getElementById("manual_m").style.display = isManAer ? "block" : "none";
+      document.getElementById("manual_p").style.display = isManPpa ? "block" : "none";
+
+      let elice = document.getElementById("elice");
+      if (d.m1 > 0 || d.m2 > 0) elice.classList.add("spin"); else elice.classList.remove("spin");
+
+      const updateM = (id, val, tKey) => {
+        let sE = document.getElementById(id + "_s"), tE = document.getElementById(id + "_t");
+        let isWaiting = (id === "m1") ? d.w1 : d.w2;
+        let ignoreUpdate = (Date.now() - lastCmdTime[id] < 3500);
+        if (isWaiting) { timers[tKey] = 0; sE.innerText = "⏳"; sE.style.color = "var(--warning)"; sE.classList.remove("blink"); tE.innerText = "0s"; return; }
+        if (val > 0) {
+          timers[tKey] += 1.5;
+          sE.innerText = (val == 1) ? "▲" : "▼";
+          sE.style.color = (val == 1) ? "var(--accent)" : "#3b82f6";
+          sE.classList.add("blink");
+          if (!ignoreUpdate) { let rBtn = document.getElementById(val == 1 ? id + "_up" : id + "_dn"); if (rBtn) rBtn.checked = true; }
+        } else {
+          timers[tKey] = 0;
+          let limU = (id === "m1") ? (d.l1u == 1) : (d.l2u == 1), limD = (id === "m1") ? (d.l1d == 1) : (d.l2d == 1);
+          sE.innerText = limU ? "▲" : (limD ? "▼" : "■");
+          sE.style.color = (limU || limD) ? "#64748b" : "var(--danger)";
+          sE.classList.remove("blink");
+          if (!ignoreUpdate) { let sBtn = document.getElementById(id + "_stop"); if (sBtn) sBtn.checked = true; }
+        }
+        tE.innerText = (val > 0) ? formatMS(timers[tKey]) : "0s";
+      };
+
+      updateM("m1", d.m1, "m1");
+      updateM("m2", d.m2, "m2");
+
+      const updateP = (id, val, sSec, interval) => {
+        let iE = document.getElementById(id + "_i"), tE = document.getElementById(id + "_t"), unitE = iE.parentElement;
+        if (val == 1) iE.classList.add("spin"); else iE.classList.remove("spin");
+        if (interval == 0) { unitE.style.opacity = "0.3"; unitE.style.filter = "grayscale(100%)"; tE.innerText = "OFF"; }
+        else { unitE.style.opacity = "1"; unitE.style.filter = "none"; tE.innerText = formatMS(sSec); }
+      };
+
+      updateP("p1", d.ppa1, d.p1_t, d.int1);
+      updateP("p2", d.ppa2, d.p2_t, d.int2);
+
+      let pModeE = document.getElementById("p_mode_text");
+      if (d.int1 == 0) { pModeE.innerText = "DEZACTIVAT"; pModeE.style.color = "#64748b"; }
+      else { pModeE.innerText = isManPpa ? "MANUAL" : "AUTO"; pModeE.style.color = isManPpa ? "var(--warning)" : "var(--accent)"; }
+
+      if (isManPpa && d.int1 != 0) {
+        [1, 2].forEach(n => {
+          let b = document.getElementById("btn_p" + n);
+          let active = (n === 1 ? d.ppa1 : d.ppa2) == 1;
+          b.querySelector('b').innerText = active ? "ON" : "OFF";
+          b.classList.toggle("btn-active", active);
+        });
+      }
+    }).catch(e => console.error("Cloud ERR:", e));
+  }, 1500);
+</script>
+</body>
+</html>
